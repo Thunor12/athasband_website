@@ -1,9 +1,10 @@
 ---
 title: "Bindrune Patch"
 kind: accessory
-price: "TBA"
-status: coming-soon
-buyUrl: "https://athasband.bandcamp.com/"
+price: "€10"
+status: available
+productId: athas-bindrune-patch
+variantId: athas-bindrune-patch-onesize
 image: "../../assets/merch/bindrune-patch-placeholder.jpg"
 imageAlt: "Placeholder for Aþas bindrune embroidered patch"
 order: 2

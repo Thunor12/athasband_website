@@ -1,9 +1,10 @@
 ---
 title: "Dustsceáwung Digipack"
 kind: music
-price: "TBA"
-status: coming-soon
-buyUrl: "https://athasband.bandcamp.com/"
+price: "€25"
+status: available
+productId: athas-dustsceawung-digipack
+variantId: athas-dustsceawung-digipack-onesize
 image: "../../assets/brand/Athas_Logo_transparent.png"
 imageAlt: "Aþas logo on Dustsceáwung digipack"
 mockup: digipack
