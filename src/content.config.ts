@@ -59,8 +59,10 @@ const merch = defineCollection({
       price: z.string(),
       status: z.enum(["available", "coming-soon", "sold-out"]).default("coming-soon"),
       buyUrl: z.url().optional(),
-      /** Payment-store variant id for in-site PayPal checkout (authoritative price lives on the API). */
-      variantId: z.number().int().positive().optional(),
+      /** band_payment_store product_id (with variantId) for in-site PayPal checkout. */
+      productId: z.string().min(1).optional(),
+      /** band_payment_store variant_id (authoritative price/stock live on the store). */
+      variantId: z.string().min(1).optional(),
       /** Flat product photo, or the print design when `mockup` is set. */
       image: image().optional(),
       imageAlt: z.string().optional(),

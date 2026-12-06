@@ -12,7 +12,8 @@ interface Props {
   price: string;
   status: "available" | "coming-soon" | "sold-out";
   buyUrl?: string;
-  variantId?: number;
+  productId?: string;
+  variantId?: string;
   image?: ImageMetadata;
   imageAlt?: string;
   mockup?: "tee" | "digipack";
@@ -27,6 +28,7 @@ const {
   price,
   status,
   buyUrl,
+  productId,
   variantId,
   image,
   imageAlt,
@@ -45,8 +47,15 @@ const statusLabel =
 
 const paymentApiConfigured = Boolean(getPaymentApiUrl());
 const canCheckout =
-  status === "available" && Boolean(variantId) && paymentApiConfigured;
+  status === "available" &&
+  Boolean(productId) &&
+  Boolean(variantId) &&
+  paymentApiConfigured;
 const canBuyBandcamp = status === "available" && Boolean(buyUrl) && !canCheckout;
+const checkoutHref =
+  canCheckout && productId && variantId
+    ? `/checkout?productId=${encodeURIComponent(productId)}&variantId=${encodeURIComponent(variantId)}`
+    : "";
 const isComingSoon = status === "coming-soon";
 const alt = imageAlt ?? `${title} product`;
 ---
@@ -94,7 +103,7 @@ const alt = imageAlt ?? `${title} product`;
     </div>
     {
       canCheckout ? (
-        <a class="merch-cta" href={`/checkout?variantId=${variantId}`}>
+        <a class="merch-cta" href={checkoutHref}>
           Buy with PayPal
         </a>
       ) : canBuyBandcamp ? (

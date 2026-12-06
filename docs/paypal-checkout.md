@@ -2,26 +2,25 @@
 
 The site is static; PayPal secrets live only in `band_payment_store`.
 
-**Requires payment-store ≥ `v0.0.1`** (`PAYMENT_STORE_API_VERSION` in `src/lib/paymentApiUrl.ts`). Create bodies must include `"project": "athas"`. Deploy the store tag on the host before (or with) this site build.
+This site talks to the **shop-grade** payment store API (simplify lineage):
+
+- Merch: `POST /orders` with `{ customer_email, items: [{ product_id, variant_id, quantity }] }`
+- Response: `payment_approval_url` (redirect the buyer there)
+- No `project` slug, no `/api/*` prefix, no address body on create
 
 ## Production
 
-- Website builds default to `PUBLIC_PAYMENT_API_URL=https://band-payment-store.thunor97.net` (`getPaymentApiUrl()` in prod, and `npm run deploy` / `deploy.sh`).
-- The payment store must be reachable at that origin and configured with **live** PayPal credentials (`PAYPAL_BASE_URL=https://api-m.paypal.com`, live client id/secret). Sandbox credentials will send buyers to `sandbox.paypal.com`.
+- Website builds default to `PUBLIC_PAYMENT_API_URL=https://band-payment-store.thunor97.net`
+- That host must run a store build that exposes `POST /orders` and allows this site’s origin in `CORS_ALLOWED_ORIGINS`
 
-## Local + PayPal sandbox
+## Local + PayPal sandbox (or simulator)
 
-1. Start payment store (`cargo run`) with sandbox `.env` (`PAYPAL_BASE_URL=https://api-m.sandbox.paypal.com`).
-2. In this repo, set `.env` to `PUBLIC_PAYMENT_API_URL=http://127.0.0.1:3000` (see `.env.example`).
-3. `npm run dev` → open `/shop`:
-   - **Donation (primary):** email + EUR amount + billing/shipping → `POST {PUBLIC_PAYMENT_API_URL}/api/donations` with `{ customer_email, project: "athas", amount_cents, billing_address, shipping_same_as_billing | shipping_address }` → PayPal approve URL.
-   - Gift tiers (defaults): €10 patch, €25 CD, €50 CD+T-shirt when available — mirrored in shop copy; stored server-side as `gift_tier`.
-   - Address line 1 typeahead via `GET {PUBLIC_PAYMENT_API_URL}/api/address-suggest` (Nominatim proxy; OSM attribution on the form).
-   - **Merch placeholders:** listed as coming soon (not purchasable).
-4. Optional merch checkout (when a catalog item is available): `/checkout?variantId=1` → client reads `variantId` from the query string (static build) → `POST /api/orders` (same address shape; prices in EUR cents from the catalog).
+1. Start payment store on **8083** (matches `test_store_front`):
+   - `cargo run --bin band_payment_store -- --env-test`
+   - Optional: `cargo run --bin paypal_simulator` and point `PAYPAL_BASE_URL` at it with `ALLOW_PAYPAL_SIMULATOR=1`
+2. In this repo: `PUBLIC_PAYMENT_API_URL=http://127.0.0.1:8083`
+3. `npm run dev` → merch checkout when an item has `productId` + `variantId` and `status: available`
 
-Donation amount bounds must match the payment store (`DONATION_MIN_CENTS` / `DONATION_MAX_CENTS`, defaults €1–€5,000). Currency is **EUR**.
+Donations / address-suggest are **not** on this store API yet — shop support copy points at Bandcamp for now.
 
-After PayPal approval, the **payment store** handles `GET /success` (pending→capturing→paid). There is no browser call to a capture API. Stuck capturing rows are reconciled by the payment store TTL sweeper.
-
-No PayPal client id/secret is embedded in the Astro build. Checkout remains accountless.
+After PayPal approval, the **payment store** handles return/capture (`/return`, `/orders/pay`). No capture call from this Astro site.
