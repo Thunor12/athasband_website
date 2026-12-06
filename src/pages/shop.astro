@@ -3,7 +3,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { getCollection, render } from "astro:content";
 import MerchItem from "../components/MerchItem.astro";
 import Panel from "../components/Panel.astro";
-import { getPaymentApiUrl } from "../lib/paymentApiUrl";
 
 const items = await getCollection("merch");
 const sorted = items.sort(
@@ -15,9 +14,6 @@ const rendered = await Promise.all(
     return { ...entry, Content };
   }),
 );
-
-const paymentApiUrl = getPaymentApiUrl();
-const paymentApiConfigured = Boolean(paymentApiUrl);
 
 // Gift-tier copy only (donations API not on shop-grade store yet).
 const giftTierPatchCents = 1_000;
@@ -41,8 +37,9 @@ const giftTierCdTshirtCents = 5_000;
         strengthens the road ahead.
       </p>
       <p class="support-aside">
-        Gift tiers below are a promise for later. Direct PayPal contributions
-        return when the payment store exposes donations again.
+        Direct contributions on this page will open again soon. Until then,
+        standing with the forge means walking the Bandcamp road — and watching
+        the tiers below for what the debut may yet bring.
       </p>
 
       <ul class="gift-tiers" aria-label="Gift tiers">
@@ -63,20 +60,11 @@ const giftTierCdTshirtCents = 5_000;
       </ul>
 
       <p class="support-unconfigured">
-        Until then, support the path on{" "}
         <a
           href="https://athasband.bandcamp.com/"
           target="_blank"
-          rel="noreferrer">Bandcamp</a
+          rel="noreferrer">Support on Bandcamp</a
         >
-        {paymentApiConfigured ? (
-          <>
-            {" "}
-            — merch checkout uses <code>POST /orders</code> on the payment store
-            when an item is marked available.
-          </>
-        ) : null}
-        .
       </p>
     </Panel>
   </section>
