@@ -97,13 +97,31 @@ const alt = imageAlt ?? `${title} product`;
     <p class="merch-meta">
       <span class="merch-price">{price}</span>
       <span class="merch-status" data-status={status}>{statusLabel}</span>
+      {
+        canCheckout ? (
+          <span
+            class="merch-stock"
+            data-product-id={productId}
+            data-variant-id={variantId}
+            data-stock-pending
+          >
+            Stock: …
+          </span>
+        ) : null
+      }
     </p>
     <div class="merch-body">
       <slot />
     </div>
     {
       canCheckout ? (
-        <a class="merch-cta" href={checkoutHref}>
+        <a
+          class="merch-cta"
+          href={checkoutHref}
+          data-buy-cta
+          data-product-id={productId}
+          data-variant-id={variantId}
+        >
           Buy with PayPal
         </a>
       ) : canBuyBandcamp ? (
@@ -185,6 +203,16 @@ const alt = imageAlt ?? `${title} product`;
 
   .merch-status[data-status="sold-out"] {
     color: #a8988a;
+  }
+
+  .merch-stock {
+    font-size: 0.82rem;
+    color: #a8c4a0;
+    letter-spacing: 0.02em;
+  }
+
+  .merch-stock[data-stock="0"] {
+    color: #d4a090;
   }
 
   .merch-body {

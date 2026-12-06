@@ -3,6 +3,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { getCollection, render } from "astro:content";
 import MerchItem from "../components/MerchItem.astro";
 import Panel from "../components/Panel.astro";
+import { getPaymentApiUrl } from "../lib/paymentApiUrl";
 
 const items = await getCollection("merch");
 const sorted = items.sort(
@@ -14,6 +15,8 @@ const rendered = await Promise.all(
     return { ...entry, Content };
   }),
 );
+
+const paymentApiUrl = getPaymentApiUrl();
 
 // Gift-tier copy only (donations API not on shop-grade store yet).
 const giftTierPatchCents = 1_000;
@@ -100,6 +103,55 @@ const giftTierCdTshirtCents = 5_000;
     </div>
   </section>
 </BaseLayout>
+
+{
+  paymentApiUrl ? (
+    <script is:inline define:vars={{ paymentApiUrl }}>
+      (async function loadMerchStock() {
+        try {
+          const res = await fetch(`${paymentApiUrl}/products`);
+          if (!res.ok) return;
+          const data = await res.json();
+          const products = Array.isArray(data.products) ? data.products : [];
+          const stockByKey = new Map();
+          for (const p of products) {
+            const pid = p.product_id;
+            for (const v of p.variants || []) {
+              stockByKey.set(`${pid}::${v.variant_id}`, Number(v.stock_quantity) || 0);
+            }
+          }
+          document.querySelectorAll("[data-stock-pending]").forEach((el) => {
+            const pid = el.getAttribute("data-product-id");
+            const vid = el.getAttribute("data-variant-id");
+            const key = `${pid}::${vid}`;
+            if (!stockByKey.has(key)) {
+              el.textContent = "Stock: —";
+              return;
+            }
+            const n = stockByKey.get(key);
+            el.textContent = n === 1 ? "1 in stock" : `${n} in stock`;
+            el.setAttribute("data-stock", String(n));
+            el.removeAttribute("data-stock-pending");
+            if (n <= 0) {
+              const cta = document.querySelector(
+                `a[data-buy-cta][data-product-id="${pid}"][data-variant-id="${vid}"]`,
+              );
+              if (cta) {
+                cta.textContent = "Sold out";
+                cta.classList.add("is-muted", "is-disabled");
+                cta.removeAttribute("href");
+              }
+            }
+          });
+        } catch {
+          document.querySelectorAll("[data-stock-pending]").forEach((el) => {
+            el.textContent = "Stock: unavailable";
+          });
+        }
+      })();
+    </script>
+  ) : null
+}
 
 <style>
   .support-section {
