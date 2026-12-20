@@ -3,6 +3,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { getPaymentApiUrl } from "../lib/paymentApiUrl";
 
 const paymentApiUrl = getPaymentApiUrl();
+const turnstileSitekey = (
+  import.meta.env.PUBLIC_TURNSTILE_SITEKEY?.toString().trim() ||
+  "0x4AAAAAAG4JbhkUGr4gFEaB"
+);
 const configured = Boolean(paymentApiUrl);
 ---
 
@@ -69,6 +73,7 @@ const configured = Boolean(paymentApiUrl);
               />
             </label>
 
+            <div id="checkout-turnstile" data-sitekey={turnstileSitekey}></div>
             <p id="checkout-error" class="checkout-error" hidden></p>
             <button type="submit" class="checkout-submit">
               Continue to PayPal
@@ -82,7 +87,7 @@ const configured = Boolean(paymentApiUrl);
 
 {
   configured ? (
-    <script is:inline define:vars={{ paymentApiUrl }}>
+    <script is:inline define:vars={{ paymentApiUrl, turnstileSitekey }}>
       const params = new URLSearchParams(window.location.search);
       const productId = (params.get("productId") || "").trim();
       const variantId = (params.get("variantId") || "").trim();
@@ -140,6 +145,40 @@ const configured = Boolean(paymentApiUrl);
         }
       }
 
+      const turnstileHost = document.getElementById("checkout-turnstile");
+      let checkoutWidgetId;
+
+      function renderCheckoutTurnstile() {
+        if (
+          !turnstileHost ||
+          !window.turnstile ||
+          checkoutWidgetId !== undefined ||
+          (readyEl && readyEl.hidden)
+        ) {
+          return;
+        }
+        checkoutWidgetId = window.turnstile.render(turnstileHost, {
+          sitekey: turnstileSitekey,
+          action: "checkout",
+        });
+      }
+
+      if (window.turnstile) {
+        renderCheckoutTurnstile();
+      } else {
+        const turnstileScript = document.createElement("script");
+        turnstileScript.src =
+          "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        turnstileScript.async = true;
+        turnstileScript.addEventListener("load", renderCheckoutTurnstile, {
+          once: true,
+        });
+        document.head.appendChild(turnstileScript);
+      }
+      if (validSku) {
+        renderCheckoutTurnstile();
+      }
+
       form?.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!errorEl || !validSku) return;
@@ -157,6 +196,16 @@ const configured = Boolean(paymentApiUrl);
           return;
         }
 
+        const turnstileToken =
+          checkoutWidgetId !== undefined && window.turnstile
+            ? window.turnstile.getResponse(checkoutWidgetId)
+            : "";
+        if (!turnstileToken) {
+          errorEl.textContent = "Please complete the verification check.";
+          errorEl.hidden = false;
+          return;
+        }
+
         const submit = form.querySelector('button[type="submit"]');
         if (submit) submit.disabled = true;
 
@@ -170,6 +219,7 @@ const configured = Boolean(paymentApiUrl);
               quantity,
             },
           ],
+          turnstile_token: turnstileToken,
         };
 
         try {
@@ -183,9 +233,11 @@ const configured = Boolean(paymentApiUrl);
             const detail =
               res.status === 409
                 ? "Not enough stock for that quantity."
-                : res.status === 400
-                  ? "That order could not be accepted. Check quantity and product."
-                  : "Could not start checkout. Please try again.";
+                : res.status === 403
+                  ? "Verification failed. Please try again."
+                  : res.status === 400
+                    ? "That order could not be accepted. Check quantity and product."
+                    : "Could not start checkout. Please try again.";
             throw new Error(detail);
           }
 
@@ -203,6 +255,9 @@ const configured = Boolean(paymentApiUrl);
             err instanceof Error ? err.message : "Checkout failed.";
           errorEl.hidden = false;
           if (submit) submit.disabled = false;
+          if (checkoutWidgetId !== undefined && window.turnstile) {
+            window.turnstile.reset(checkoutWidgetId);
+          }
         }
       });
     </script>
