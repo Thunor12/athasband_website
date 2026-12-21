@@ -1,6 +1,6 @@
 /** Live payment store (PayPal lives there; never embed PayPal secrets in this site). */
 export const PRODUCTION_PAYMENT_API_URL =
-  "https://band-payment-store-staging.lucasspiteri.workers.dev";
+  "https://band-payment-store.thunor97.net";
 
 /**
  * Site expects shop-grade store routes: POST /orders → payment_approval_url.

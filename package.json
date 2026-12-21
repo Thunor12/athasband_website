@@ -8,7 +8,7 @@
     "build": "astro build",
     "check": "astro check",
     "preview": "astro preview",
-    "deploy": "PUBLIC_PAYMENT_API_URL=https://band-payment-store-staging.lucasspiteri.workers.dev astro build && wrangler deploy",
+    "deploy": "PUBLIC_PAYMENT_API_URL=https://band-payment-store.thunor97.net astro build && wrangler deploy",
     "deploy:staging": "PUBLIC_PAYMENT_API_URL=https://band-payment-store-staging.lucasspiteri.workers.dev astro build && wrangler versions upload --preview-alias staging"
   },
   "keywords": [
