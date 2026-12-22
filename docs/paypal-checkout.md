@@ -11,6 +11,7 @@ This site talks to the **shop-grade** payment store API (simplify lineage):
 ## Production
 
 - Website builds default to `PUBLIC_PAYMENT_API_URL=https://band-payment-store.thunor97.net`
+- Staging deploys from `main` set `PUBLIC_PAYMENT_API_URL=https://band-payment-store-staging.lucasspiteri.workers.dev`
 - That host must run a store build that exposes `POST /orders` and allows this site’s origin in `CORS_ALLOWED_ORIGINS`
 
 ## Local + PayPal sandbox (or simulator)

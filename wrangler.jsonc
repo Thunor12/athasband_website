@@ -2,15 +2,15 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "athas-website",
   "compatibility_date": "2026-08-08",
-  // Production backup URL (updated only by `wrangler deploy` from main).
+  // Production backup URL (updated only by `wrangler deploy` from a v*.*.* tag).
   "workers_dev": true,
-  // Enables version/branch preview URLs (used for non-main CI builds).
+  // Enables version/branch preview URLs (used for staging CI builds).
   "preview_urls": true,
   // Static Astro build output — no Worker script needed.
   "assets": {
     "directory": "./dist"
   },
-  // Official site — only updated when CI runs `wrangler deploy` on main.
+  // Official site — only updated when CI runs `wrangler deploy` on a v*.*.* tag.
   "routes": [
     { "pattern": "athasband.thunor97.net", "custom_domain": true }
   ]
