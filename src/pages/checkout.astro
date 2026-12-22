@@ -37,6 +37,8 @@ const configured = Boolean(paymentApiUrl);
             email only. You finish through PayPal.
           </p>
 
+          <!-- Merch checkout requires email, name, and both addresses so the
+               confirmation mail and shipping label have a complete recipient. -->
           <form id="checkout-form" class="checkout-form">
             <input
               type="hidden"
@@ -59,6 +61,34 @@ const configured = Boolean(paymentApiUrl);
                 autocomplete="email"
                 placeholder="you@example.com"
               />
+            </label>
+            <label class="field">
+              <span>Name</span>
+              <input
+                type="text"
+                name="name"
+                required
+                autocomplete="name"
+                maxlength="120"
+              />
+            </label>
+            <label class="field">
+              <span>Contact address</span>
+              <textarea
+                name="contactAddress"
+                required
+                autocomplete="street-address"
+                maxlength="500"
+                rows="3"></textarea>
+            </label>
+            <label class="field">
+              <span>Shipment address</span>
+              <textarea
+                name="shipmentAddress"
+                required
+                autocomplete="shipping street-address"
+                maxlength="500"
+                rows="3"></textarea>
             </label>
             <label class="field">
               <span>Quantity</span>
@@ -188,10 +218,21 @@ const configured = Boolean(paymentApiUrl);
 
         const data = new FormData(form);
         const email = String(data.get("email") || "").trim();
+        const name = String(data.get("name") || "").trim();
+        const contactAddress = String(data.get("contactAddress") || "").trim();
+        const shipmentAddress = String(data.get("shipmentAddress") || "").trim();
         const quantity = Number.parseInt(String(data.get("quantity") || "1"), 10);
 
-        if (!email || !Number.isInteger(quantity) || quantity < 1) {
-          errorEl.textContent = "Enter a valid email and quantity.";
+        if (
+          !email ||
+          !name ||
+          !contactAddress ||
+          !shipmentAddress ||
+          !Number.isInteger(quantity) ||
+          quantity < 1
+        ) {
+          errorEl.textContent =
+            "Enter your email, name, contact address, shipment address, and quantity.";
           errorEl.hidden = false;
           return;
         }
@@ -210,8 +251,14 @@ const configured = Boolean(paymentApiUrl);
         if (submit) submit.disabled = true;
 
         // band_payment_store shop-grade contract (same shape as test_store_front).
+        // shop_origin tells the payment store which shop took the order so the
+        // confirmation mail can name Aþas and the site.
         const body = {
           customer_email: email,
+          customer_name: name,
+          contact_address: contactAddress,
+          shipment_address: shipmentAddress,
+          shop_origin: window.location.origin,
           items: [
             {
               product_id: productId,
@@ -284,7 +331,8 @@ const configured = Boolean(paymentApiUrl);
     color: var(--muted, #8a8278);
   }
 
-  .field input {
+  .field input,
+  .field textarea {
     font: inherit;
     padding: 0.65rem 0.75rem;
     border: 1px solid color-mix(in srgb, var(--ink, #1a1612) 18%, transparent);
