@@ -7,6 +7,7 @@ const turnstileSitekey = (
   import.meta.env.PUBLIC_TURNSTILE_SITEKEY?.toString().trim() ||
   "0x4AAAAAAG4JbhkUGr4gFEaB"
 );
+const placesKey = import.meta.env.PUBLIC_GOOGLE_PLACES_KEY?.toString().trim() || "";
 const configured = Boolean(paymentApiUrl);
 ---
 
@@ -74,21 +75,25 @@ const configured = Boolean(paymentApiUrl);
             </label>
             <label class="field">
               <span>Contact address</span>
-              <textarea
+              <input
+                type="text"
                 name="contactAddress"
+                id="checkout-contact-address"
                 required
                 autocomplete="street-address"
                 maxlength="500"
-                rows="3"></textarea>
+              />
             </label>
             <label class="field">
               <span>Shipment address</span>
-              <textarea
+              <input
+                type="text"
                 name="shipmentAddress"
+                id="checkout-shipment-address"
                 required
                 autocomplete="shipping street-address"
                 maxlength="500"
-                rows="3"></textarea>
+              />
             </label>
             <label class="field">
               <span>Quantity</span>
@@ -117,7 +122,7 @@ const configured = Boolean(paymentApiUrl);
 
 {
   configured ? (
-    <script is:inline define:vars={{ paymentApiUrl, turnstileSitekey }}>
+    <script is:inline define:vars={{ paymentApiUrl, turnstileSitekey, placesKey }}>
       const params = new URLSearchParams(window.location.search);
       const productId = (params.get("productId") || "").trim();
       const variantId = (params.get("variantId") || "").trim();
@@ -209,6 +214,58 @@ const configured = Boolean(paymentApiUrl);
         renderCheckoutTurnstile();
       }
 
+      let contactPlaceId = "";
+      let shipmentPlaceId = "";
+
+      function bindPlaces(inputId, setPlaceId) {
+        const input = document.getElementById(inputId);
+        if (!input || !window.google?.maps?.places) return;
+        const autocomplete = new google.maps.places.Autocomplete(input, {
+          fields: ["place_id", "formatted_address"],
+        });
+        autocomplete.addListener("place_changed", () => {
+          const place = autocomplete.getPlace();
+          const placeId = place.place_id || "";
+          setPlaceId(placeId);
+          if (place.formatted_address) input.value = place.formatted_address;
+        });
+        input.addEventListener("input", () => setPlaceId(""));
+      }
+
+      function loadPlaces() {
+        if (!placesKey) {
+          if (errorEl) {
+            errorEl.textContent =
+              "Address lookup failed to load. Refresh the page and try again.";
+            errorEl.hidden = false;
+          }
+          return;
+        }
+        const placesScript = document.createElement("script");
+        placesScript.src =
+          "https://maps.googleapis.com/maps/api/js?key=" +
+          encodeURIComponent(placesKey) +
+          "&libraries=places";
+        placesScript.async = true;
+        placesScript.addEventListener("load", () => {
+          bindPlaces("checkout-contact-address", (id) => {
+            contactPlaceId = id;
+          });
+          bindPlaces("checkout-shipment-address", (id) => {
+            shipmentPlaceId = id;
+          });
+        });
+        placesScript.addEventListener("error", () => {
+          if (errorEl) {
+            errorEl.textContent =
+              "Address lookup failed to load. Refresh the page and try again.";
+            errorEl.hidden = false;
+          }
+        });
+        document.head.appendChild(placesScript);
+      }
+      if (validSku) loadPlaces();
+
       form?.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!errorEl || !validSku) return;
@@ -237,6 +294,13 @@ const configured = Boolean(paymentApiUrl);
           return;
         }
 
+        if (!contactPlaceId || !shipmentPlaceId) {
+          errorEl.textContent =
+            "Pick a contact address and a shipment address from the suggestions.";
+          errorEl.hidden = false;
+          return;
+        }
+
         const turnstileToken =
           checkoutWidgetId !== undefined && window.turnstile
             ? window.turnstile.getResponse(checkoutWidgetId)
@@ -258,6 +322,8 @@ const configured = Boolean(paymentApiUrl);
           customer_name: name,
           contact_address: contactAddress,
           shipment_address: shipmentAddress,
+          contact_place_id: contactPlaceId,
+          shipment_place_id: shipmentPlaceId,
           shop_origin: window.location.origin,
           items: [
             {
