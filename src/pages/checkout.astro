@@ -7,7 +7,6 @@ const turnstileSitekey = (
   import.meta.env.PUBLIC_TURNSTILE_SITEKEY?.toString().trim() ||
   "0x4AAAAAAG4JbhkUGr4gFEaB"
 );
-const placesKey = import.meta.env.PUBLIC_GOOGLE_PLACES_KEY?.toString().trim() || "";
 const configured = Boolean(paymentApiUrl);
 ---
 
@@ -75,26 +74,47 @@ const configured = Boolean(paymentApiUrl);
             </label>
             <label class="field">
               <span>Contact address</span>
-              <input
-                type="text"
-                name="contactAddress"
-                id="checkout-contact-address"
-                required
-                autocomplete="street-address"
-                maxlength="500"
-              />
+              <div class="address-suggest-wrap">
+                <input
+                  type="text"
+                  name="contactAddress"
+                  id="checkout-contact-address"
+                  required
+                  autocomplete="street-address"
+                  maxlength="500"
+                />
+                <ul
+                  id="checkout-contact-suggest"
+                  class="address-suggest"
+                  hidden
+                ></ul>
+              </div>
             </label>
             <label class="field">
               <span>Shipment address</span>
-              <input
-                type="text"
-                name="shipmentAddress"
-                id="checkout-shipment-address"
-                required
-                autocomplete="shipping street-address"
-                maxlength="500"
-              />
+              <div class="address-suggest-wrap">
+                <input
+                  type="text"
+                  name="shipmentAddress"
+                  id="checkout-shipment-address"
+                  required
+                  autocomplete="shipping street-address"
+                  maxlength="500"
+                />
+                <ul
+                  id="checkout-shipment-suggest"
+                  class="address-suggest"
+                  hidden
+                ></ul>
+              </div>
             </label>
+            <p class="address-attribution">
+              ©
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                rel="noreferrer">OpenStreetMap contributors</a
+              >
+            </p>
             <label class="field">
               <span>Quantity</span>
               <input
@@ -122,7 +142,7 @@ const configured = Boolean(paymentApiUrl);
 
 {
   configured ? (
-    <script is:inline define:vars={{ paymentApiUrl, turnstileSitekey, placesKey }}>
+    <script is:inline define:vars={{ paymentApiUrl, turnstileSitekey }}>
       const params = new URLSearchParams(window.location.search);
       const productId = (params.get("productId") || "").trim();
       const variantId = (params.get("variantId") || "").trim();
@@ -214,57 +234,133 @@ const configured = Boolean(paymentApiUrl);
         renderCheckoutTurnstile();
       }
 
-      let contactPlaceId = "";
-      let shipmentPlaceId = "";
+      let contactPick = null;
+      let shipmentPick = null;
 
-      function bindPlaces(inputId, setPlaceId) {
-        const input = document.getElementById(inputId);
-        if (!input || !window.google?.maps?.places) return;
-        const autocomplete = new google.maps.places.Autocomplete(input, {
-          fields: ["place_id", "formatted_address"],
-        });
-        autocomplete.addListener("place_changed", () => {
-          const place = autocomplete.getPlace();
-          const placeId = place.place_id || "";
-          setPlaceId(placeId);
-          if (place.formatted_address) input.value = place.formatted_address;
-        });
-        input.addEventListener("input", () => setPlaceId(""));
+      function photonProp(props, key) {
+        const value = typeof props?.[key] === "string" ? props[key].trim() : "";
+        return value || "";
       }
 
-      function loadPlaces() {
-        if (!placesKey) {
-          if (errorEl) {
-            errorEl.textContent =
-              "Address lookup failed to load. Refresh the page and try again.";
-            errorEl.hidden = false;
-          }
-          return;
+      function formatPhotonAddress(props) {
+        const housenumber = photonProp(props, "housenumber");
+        const street = photonProp(props, "street");
+        const name = photonProp(props, "name");
+        let streetLine = "";
+        if (housenumber && street) streetLine = housenumber + " " + street;
+        else if (street) streetLine = street;
+        else if (housenumber && name) streetLine = housenumber + " " + name;
+        else if (name) streetLine = name;
+        const country = photonProp(props, "country");
+        if (!streetLine || !country) return "";
+        const postcode = photonProp(props, "postcode");
+        const city = photonProp(props, "city");
+        let locality = "";
+        if (postcode && city) locality = postcode + " " + city;
+        else locality = city || photonProp(props, "locality") || photonProp(props, "district");
+        const state = photonProp(props, "state");
+        const parts = [streetLine];
+        if (locality) parts.push(locality);
+        if (state && state !== locality) parts.push(state);
+        parts.push(country);
+        return parts.join(", ");
+      }
+
+      function photonPickFromFeature(feature) {
+        const props = feature?.properties || {};
+        const osmType = props.osm_type;
+        const osmId = props.osm_id;
+        const coords = feature?.geometry?.coordinates;
+        const label = formatPhotonAddress(props);
+        if (
+          !label ||
+          (osmType !== "N" && osmType !== "W" && osmType !== "R") ||
+          !Number.isInteger(osmId) ||
+          osmId < 1 ||
+          !Array.isArray(coords) ||
+          coords.length < 2
+        ) {
+          return null;
         }
-        const placesScript = document.createElement("script");
-        placesScript.src =
-          "https://maps.googleapis.com/maps/api/js?key=" +
-          encodeURIComponent(placesKey) +
-          "&libraries=places";
-        placesScript.async = true;
-        placesScript.addEventListener("load", () => {
-          bindPlaces("checkout-contact-address", (id) => {
-            contactPlaceId = id;
-          });
-          bindPlaces("checkout-shipment-address", (id) => {
-            shipmentPlaceId = id;
-          });
-        });
-        placesScript.addEventListener("error", () => {
-          if (errorEl) {
-            errorEl.textContent =
-              "Address lookup failed to load. Refresh the page and try again.";
-            errorEl.hidden = false;
-          }
-        });
-        document.head.appendChild(placesScript);
+        const lon = Number(coords[0]);
+        const lat = Number(coords[1]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+        return { id: osmType + ":" + osmId, lat, lon, label };
       }
-      if (validSku) loadPlaces();
+
+      function bindPhoton(inputId, listId, setPick) {
+        const input = document.getElementById(inputId);
+        const list = document.getElementById(listId);
+        if (!input || !list) return;
+        let timer = 0;
+        let abort = null;
+
+        function hideList() {
+          list.hidden = true;
+          list.replaceChildren();
+        }
+
+        input.addEventListener("input", () => {
+          setPick(null);
+          hideList();
+          window.clearTimeout(timer);
+          if (abort) abort.abort();
+          const query = input.value.trim();
+          if (query.length < 3) return;
+          timer = window.setTimeout(async () => {
+            abort = new AbortController();
+            try {
+              const url =
+                "https://photon.komoot.io/api/?q=" +
+                encodeURIComponent(query) +
+                "&limit=5&lang=en&layer=house&layer=street";
+              const response = await fetch(url, { signal: abort.signal });
+              if (!response.ok) throw new Error("photon");
+              const body = await response.json();
+              const features = Array.isArray(body?.features) ? body.features : [];
+              const picks = features
+                .map(photonPickFromFeature)
+                .filter((pick) => pick);
+              if (picks.length === 0) {
+                hideList();
+                return;
+              }
+              list.replaceChildren(
+                ...picks.map((pick) => {
+                  const item = document.createElement("li");
+                  const button = document.createElement("button");
+                  button.type = "button";
+                  button.textContent = pick.label;
+                  button.addEventListener("mousedown", (event) => {
+                    event.preventDefault();
+                    input.value = pick.label;
+                    setPick(pick);
+                    hideList();
+                  });
+                  item.appendChild(button);
+                  return item;
+                }),
+              );
+              list.hidden = false;
+            } catch (error) {
+              if (error && error.name === "AbortError") return;
+              hideList();
+            }
+          }, 300);
+        });
+        input.addEventListener("blur", () => {
+          window.setTimeout(hideList, 150);
+        });
+      }
+
+      if (validSku) {
+        bindPhoton("checkout-contact-address", "checkout-contact-suggest", (pick) => {
+          contactPick = pick;
+        });
+        bindPhoton("checkout-shipment-address", "checkout-shipment-suggest", (pick) => {
+          shipmentPick = pick;
+        });
+      }
 
       form?.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -294,7 +390,7 @@ const configured = Boolean(paymentApiUrl);
           return;
         }
 
-        if (!contactPlaceId || !shipmentPlaceId) {
+        if (!contactPick || !shipmentPick) {
           errorEl.textContent =
             "Pick a contact address and a shipment address from the suggestions.";
           errorEl.hidden = false;
@@ -322,8 +418,12 @@ const configured = Boolean(paymentApiUrl);
           customer_name: name,
           contact_address: contactAddress,
           shipment_address: shipmentAddress,
-          contact_place_id: contactPlaceId,
-          shipment_place_id: shipmentPlaceId,
+          contact_place_id: contactPick.id,
+          shipment_place_id: shipmentPick.id,
+          contact_lat: contactPick.lat,
+          contact_lon: contactPick.lon,
+          shipment_lat: shipmentPick.lat,
+          shipment_lon: shipmentPick.lon,
           shop_origin: window.location.origin,
           items: [
             {
@@ -427,5 +527,47 @@ const configured = Boolean(paymentApiUrl);
   .checkout-error {
     color: #8b1e1e;
     margin: 0;
+  }
+
+  .address-suggest-wrap {
+    position: relative;
+    display: block;
+  }
+
+  .address-suggest-wrap input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .address-suggest {
+    position: absolute;
+    z-index: 5;
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid color-mix(in srgb, var(--ink, #1a1612) 18%, transparent);
+    background: color-mix(in srgb, var(--paper, #f4efe6) 92%, white);
+    max-height: 14rem;
+    overflow: auto;
+  }
+
+  .address-suggest button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink, #1a1612);
+    cursor: pointer;
+  }
+
+  .address-attribution {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--muted, #8a8278);
   }
 </style>
